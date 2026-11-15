@@ -8,6 +8,7 @@ function cloneSnapshot(snapshot) {
     })),
     notes: snapshot.notes.map((note) => ({ ...note })),
     relations: (snapshot.relations ?? []).map((relation) => ({ ...relation })),
+    pageKinds: (snapshot.pageKinds ?? []).map((entry) => ({ ...entry })),
     selectedObjectId: snapshot.selectedObjectId ?? null,
     selectedOccurrenceId: snapshot.selectedOccurrenceId ?? null,
   };
@@ -19,6 +20,7 @@ export function createObjectLayerSnapshot(source) {
     occurrences: source.occurrences ?? [],
     notes: source.notes ?? [],
     relations: source.relations ?? [],
+    pageKinds: source.pageKinds ?? [],
     selectedObjectId: source.selectedObjectId,
     selectedOccurrenceId: source.selectedOccurrenceId,
   });

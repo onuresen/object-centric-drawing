@@ -48,12 +48,19 @@ export function objectLayerSignature(source) {
     createdAt: relation.createdAt ?? null,
   }));
 
+  const pageKinds = (source.pageKinds ?? []).map((entry) => ({
+    documentId: entry.documentId,
+    page: entry.page,
+    kind: entry.kind,
+  }));
+
   return JSON.stringify({
     documents,
     objects,
     occurrences,
     notes,
     relations,
+    pageKinds,
   });
 }
 

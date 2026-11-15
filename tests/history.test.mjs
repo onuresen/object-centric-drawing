@@ -97,3 +97,21 @@ test("bounds equality detects a completed move", () => {
   assert.equal(boundsAreEqual(original, { ...original }), true);
   assert.equal(boundsAreEqual(original, { ...original, x: 0.11 }), false);
 });
+
+test("page kinds travel with undo and redo", () => {
+  const history = new ObjectLayerHistory(10);
+  const before = createObjectLayerSnapshot({ objects: [], occurrences: [], notes: [], relations: [], pageKinds: [] });
+  history.record(before, "set page kind");
+  const after = createObjectLayerSnapshot({
+    objects: [], occurrences: [], notes: [], relations: [],
+    pageKinds: [{ documentId: "document-001", page: 1, kind: "plan" }],
+  });
+  const undone = history.undo(after);
+  assert.deepEqual(undone.snapshot.pageKinds, []);
+  const redone = history.redo(undone.snapshot);
+  assert.deepEqual(redone.snapshot.pageKinds, [{ documentId: "document-001", page: 1, kind: "plan" }]);
+});
+
+test("a snapshot without page kinds gets an empty list", () => {
+  assert.deepEqual(createObjectLayerSnapshot({ objects: [], occurrences: [], notes: [] }).pageKinds, []);
+});

@@ -106,3 +106,13 @@ test("a reset save state has no dirty baseline", () => {
   assert.equal(saveState.hasBaseline, false);
   assert.equal(saveState.isDirty(layer("D-102")), false);
 });
+
+test("a page-kind change makes the project dirty and undoing it clears that", () => {
+  const base = { documents: [], objects: [], occurrences: [], notes: [], relations: [], pageKinds: [] };
+  const saveState = new ObjectLayerSaveState();
+  saveState.markSaved(base);
+  const tagged = { ...base, pageKinds: [{ documentId: "document-001", page: 2, kind: "schedule" }] };
+  assert.equal(saveState.isDirty(tagged), true);
+  assert.equal(saveState.isDirty({ ...base, pageKinds: [] }), false);
+  assert.notEqual(objectLayerSignature(base), objectLayerSignature(tagged));
+});
