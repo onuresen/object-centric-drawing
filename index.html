@@ -526,6 +526,13 @@
           <p id="drawingMapHelp" class="quiet-copy">Add PDFs to map pages and object coverage.</p>
         </div>
         <div class="drawing-map-dialog-actions">
+          <button id="tagMapPages" class="button button-quiet" type="button" aria-pressed="false" title="Select pages to set their kind">Tag pages</button>
+          <label class="drawing-map-kind-picker" hidden>
+            <span class="visually-hidden">Set kind of the selected pages</span>
+            <select id="mapPageKind" disabled>
+              <option value="">Set kind…</option>
+            </select>
+          </label>
           <span id="drawingMapBadge">0 pages</span>
           <button id="closeDrawingMap" class="icon-button" type="button" aria-label="Close drawing set map" title="Close (Escape)">×</button>
         </div>

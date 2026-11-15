@@ -1806,6 +1806,30 @@ details[open] > .section-summary h3::before {
   background: var(--relation-system);
 }
 
+.drawing-map-page em.drawing-map-kind {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  color: var(--ink-soft);
+  font-size: 0.56rem;
+  font-style: normal;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
+.drawing-map.is-tagging .drawing-map-page {
+  cursor: cell;
+}
+
+.drawing-map-page.is-tag-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.drawing-map-kind-picker select {
+  font-size: 0.72rem;
+}
+
 .drawing-map-page[aria-current="page"] {
   border-color: var(--navy);
   color: var(--white);

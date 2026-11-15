@@ -120,7 +120,7 @@ import {
   textsInsideMarks,
 } from "./place-finder.mjs";
 import { filterParameters, relatedDataSources } from "./related-data.mjs";
-import { PAGE_KINDS, dropDocumentPageKinds, pageKindInfo, pageKindOf, setPageKinds } from "./page-kinds.mjs";
+import { PAGE_KINDS, dropDocumentPageKinds, pageKindInfo, pageKindOf, pageRange, setPageKinds } from "./page-kinds.mjs";
 import {
   createNote,
   removeNote,
@@ -277,6 +277,8 @@ const elements = {
   drawingMapBadge: document.querySelector("#drawingMapBadge"),
   drawingMapHelp: document.querySelector("#drawingMapHelp"),
   drawingMap: document.querySelector("#drawingMap"),
+  tagMapPages: document.querySelector("#tagMapPages"),
+  mapPageKind: document.querySelector("#mapPageKind"),
   documentHelp: document.querySelector("#documentHelp"),
   documentList: document.querySelector("#documentList"),
   relinkPdfFile: document.querySelector("#relinkPdfFile"),
@@ -1051,6 +1053,50 @@ function updateDrawingMapState() {
       relatedHere.length ? `Related: ${relatedHere.slice(0, 4).join(", ")}${relatedHere.length > 4 ? "…" : ""}` : "",
     ].filter(Boolean).join(". ");
   }
+
+  for (const pageButton of elements.drawingMap.querySelectorAll(".drawing-map-page")) {
+    const selected = mapTagging.on
+      && pageButton.dataset.documentId === mapTagging.documentId
+      && mapTagging.pages.has(Number(pageButton.dataset.page));
+    pageButton.classList.toggle("is-tag-selected", selected);
+    pageButton.setAttribute("aria-pressed", mapTagging.on ? String(selected) : "false");
+  }
+  const count = mapTagging.on ? mapTagging.pages.size : 0;
+  elements.mapPageKind.disabled = count === 0;
+  elements.mapPageKind.options[0].textContent = count > 0 ? `Set kind of ${count} page${count === 1 ? "" : "s"}…` : "Set kind…";
+}
+
+function setMapTagging(on) {
+  mapTagging.on = on;
+  mapTagging.documentId = null;
+  mapTagging.pages.clear();
+  mapTagging.anchor = null;
+  elements.tagMapPages.setAttribute("aria-pressed", String(on));
+  elements.mapPageKind.closest("label").hidden = !on;
+  elements.drawingMap.classList.toggle("is-tagging", on);
+  updateDrawingMapState();
+}
+
+function selectMapPage(documentId, page, { range = false, toggle = false } = {}) {
+  if (mapTagging.documentId !== documentId) {
+    mapTagging.documentId = documentId;
+    mapTagging.pages.clear();
+    mapTagging.anchor = null;
+  }
+  if (range && mapTagging.anchor !== null) {
+    mapTagging.pages = new Set(pageRange(mapTagging.anchor, page));
+  } else if (toggle) {
+    if (mapTagging.pages.has(page)) {
+      mapTagging.pages.delete(page);
+    } else {
+      mapTagging.pages.add(page);
+    }
+    mapTagging.anchor = page;
+  } else {
+    mapTagging.pages = new Set([page]);
+    mapTagging.anchor = page;
+  }
+  updateDrawingMapState();
 }
 
 function renderDrawingMap() {
@@ -1104,19 +1150,24 @@ function renderDrawingMap() {
       const pageNumber = document.createElement("strong");
       const count = document.createElement("span");
       const occurrenceLabel = `${page.occurrenceCount} occurrence${page.occurrenceCount === 1 ? "" : "s"}`;
-      const baseLabel = `${projectDocument.name}, page ${page.page}, ${occurrenceLabel}`;
       button.type = "button";
       button.className = `drawing-map-page density-${page.density}`;
       button.dataset.action = "view-map-page";
       button.dataset.documentId = projectDocument.id;
       button.dataset.page = String(page.page);
       button.dataset.objectIds = page.objectIds.join(" ");
-      button.dataset.baseLabel = baseLabel;
-      button.setAttribute("aria-label", baseLabel);
       pageNumber.textContent = String(page.page);
       count.textContent = page.occurrenceCount > 0 ? String(page.occurrenceCount) : "";
       count.setAttribute("aria-hidden", "true");
-      button.append(pageNumber, count);
+      const kind = pageKindInfo(pageKindOf(state.pageKinds, projectDocument.id, page.page));
+      const kindBadge = document.createElement("em");
+      kindBadge.className = "drawing-map-kind";
+      kindBadge.textContent = kind?.code ?? "";
+      kindBadge.setAttribute("aria-hidden", "true");
+      const baseLabel = `${projectDocument.name}, page ${page.page}${kind ? `, ${kind.label}` : ""}, ${occurrenceLabel}`;
+      button.dataset.baseLabel = baseLabel;
+      button.setAttribute("aria-label", baseLabel);
+      button.append(pageNumber, count, kindBadge);
       pages.append(button);
     }
 
@@ -2039,6 +2090,16 @@ function addRepeatedRelation(targetObjectId) {
 
 // The dialog edits one draft. Nothing changes until Save.
 let relationDraft = null;
+
+// Tag pages mode in the Drawing Set Map. View only; never saved.
+const mapTagging = { on: false, documentId: null, pages: new Set(), anchor: null };
+
+function populateMapPageKindSelect() {
+  for (const kind of PAGE_KINDS) {
+    elements.mapPageKind.append(new Option(kind.label, kind.key));
+  }
+  elements.mapPageKind.append(new Option("Clear kind", "clear"));
+}
 
 function populateRelationTypeSelect(selectedType) {
   elements.relationType.replaceChildren();
@@ -3004,6 +3065,7 @@ function openDrawingMap() {
 }
 
 function closeDrawingMap() {
+  setMapTagging(false);
   hideDialog(elements.drawingMapDialog);
 }
 
@@ -5768,8 +5830,25 @@ elements.drawingMap.addEventListener("click", async (event) => {
   if (!button) {
     return;
   }
+  if (mapTagging.on) {
+    selectMapPage(button.dataset.documentId, Number(button.dataset.page), {
+      range: event.shiftKey,
+      toggle: event.ctrlKey || event.metaKey,
+    });
+    return;
+  }
   closeDrawingMap();
   await navigateFromDrawingMap(button.dataset.documentId, Number(button.dataset.page));
+});
+elements.tagMapPages.addEventListener("click", () => setMapTagging(!mapTagging.on));
+elements.mapPageKind.addEventListener("change", () => {
+  const value = elements.mapPageKind.value;
+  elements.mapPageKind.value = "";
+  if (!value || !mapTagging.documentId) {
+    return;
+  }
+  applyPageKind(mapTagging.documentId, [...mapTagging.pages], value === "clear" ? null : value);
+  updateDrawingMapState();
 });
 elements.exportSidecar.addEventListener("click", exportSidecar);
 elements.exportObjectEvidence.addEventListener("click", () => exportSelectedObjectEvidence(false));
@@ -5933,8 +6012,27 @@ elements.thumbnailList.addEventListener("click", async (event) => {
   viewHistory.record(currentLocation(), { documentId: state.activeDocumentId, page });
   await navigateToPage(page);
 });
+elements.thumbnailList.addEventListener("contextmenu", (event) => {
+  const button = event.target.closest("button[data-thumbnail-page]");
+  if (!button || !state.activeDocumentId) {
+    return;
+  }
+  event.preventDefault();
+  const documentId = state.activeDocumentId;
+  const page = Number(button.dataset.thumbnailPage);
+  const current = pageKindOf(state.pageKinds, documentId, page);
+  showContextMenu(event.clientX, event.clientY, `Page ${page} kind`, [
+    ...PAGE_KINDS.map((kind) => ({
+      label: `${kind.key === current ? "✓ " : ""}${kind.label}`,
+      run: () => applyPageKind(documentId, [page], kind.key),
+    })),
+    "-",
+    { label: "Clear kind", disabled: !current, run: () => applyPageKind(documentId, [page], null) },
+  ]);
+});
 setUpPropertiesPanel();
 setUpContextMenu();
+populateMapPageKindSelect();
 elements.saveObjectLabel.addEventListener("click", saveSelectedObjectLabel);
 elements.editObjectLabel.addEventListener("input", () => elements.editObjectLabel.setCustomValidity(""));
 elements.editObjectLabel.addEventListener("keydown", (event) => {
