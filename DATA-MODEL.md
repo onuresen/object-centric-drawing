@@ -8,7 +8,7 @@ An object can have occurrences in several PDFs. Each occurrence explicitly names
 
 ```json
 {
-  "format": "objdraw-project-v6",
+  "format": "objdraw-project-v7",
   "exportedAt": "2026-09-30T08:00:00.000Z",
   "activeDocumentId": "document-001",
   "documents": [
@@ -75,6 +75,9 @@ An object can have occurrences in several PDFs. Each occurrence explicitly names
       "to": "object-002",
       "label": ""
     }
+  ],
+  "pageKinds": [
+    { "documentId": "document-001", "page": 12, "kind": "plan" }
   ]
 }
 ```
@@ -139,6 +142,19 @@ A relation joins two objects. It never joins marks.
 `adjacentTo`, `communicatesWith`, and `relatesTo` are undirected.
 
 Relations are made by a person, or read from Revit's own host and room data when the export option is on. Nothing is inferred from labels, categories, or geometry. Deleting an object removes its relations in the same undoable step.
+
+## Page kind rules
+
+`pageKinds[]` says what kind of drawing a page is. A person sets it; nothing is guessed.
+
+- `documentId` names a project document; `page` is within its page count.
+- `kind` is one of `plan`, `elevation`, `section`, `detail`, `schedule`, `legend`, `other`.
+- One entry per page at most. An untagged page has no entry.
+- Saved sorted by document order, then page.
+- Removing a document drops its entries.
+- v6 and older files import with `pageKinds: []`.
+
+Coverage is derived from page kinds and linked occurrences at view time. Nothing about coverage is saved.
 
 ## Occurrence and geometry rules
 

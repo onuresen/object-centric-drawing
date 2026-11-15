@@ -63,6 +63,7 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 - [x] Group AN — UI cleanup: compact fonts, floating Properties panel (left, draggable, P), object browser alone on the right rail, groups start collapsed, right-click menu on marks/page/browser rows with "Link to another object…", and readable names ("Door 577", "Mark 12") with IDs kept out of the UI.
 - [x] Group AO — ui-system Executive skin: local `ui-base.css` + `palettes/executive.css` copies, self-hosted fonts, `--accent` blue for actions and selection, `--mark` orange for marks, `--accent2` bronze for warnings.
 - [x] Group AP — Find places: whole-word search of embedded text in every attached PDF for an object's tag, dashed suggestion boxes and a list in Properties, Link by one click (one undo step), session-only dismiss, and texts inside the object's marks offered as queries. Suggestions only; nothing is saved.
+- [x] Group AQ — page kinds and Coverage: `objdraw-project-v7` with person-tagged `pageKinds` (Plan, Elevation, Section, Detail, Schedule, Legend, Other), Tag pages mode and badges in the Drawing Set Map, a thumbnail kind menu, and a view-only Coverage dialog whose blank cells open Find places on pages of that kind.
 - [ ] Revit verification — rectangle export was built and run on one real sheet; build and run the newer Outline option, then check multi-sheet page order. Checklist in `revit-addin/README.md`.
 - [ ] Later, when needed — toolbar back/forward buttons and a level filter in the Revit export.
 - [x] Public hosting — GitHub Pages deploys the static app from `main` after source checks and tests pass.
@@ -101,6 +102,8 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 | `note-model.mjs` | Pure project, object, and occurrence note creation, editing, removal, and stable identity. |
 | `relation-model.mjs` | Pure relation vocabulary, create/edit/remove rules, phrases from either end, type suggestion, and arc geometry. |
 | `place-finder.mjs` | Pure text-item boxes in normalized page coordinates, whole-word tag search, open-hit filtering against existing marks, and mark padding. |
+| `page-kinds.mjs` | Pure page-kind vocabulary, set/clear over pages, sorting, and document drop. |
+| `coverage.mjs` | Pure coverage matrix: used-kind columns, per-category rows, counts, first occurrence per kind, and gap flags. |
 | `evidence-export.mjs` | Pure evidence filename and companion preview-asset index helpers. |
 | `joinery-ai-handoff.mjs` | Pure Joinery AI eligibility, handoff index, provenance, and AI instruction builder. |
 | `zip-store.mjs` | Minimal dependency-free stored-ZIP writer for portable evidence bundles. |
@@ -122,6 +125,8 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 | `tests/note-model.test.mjs` | Node tests for note identity, scope requirements, editable text, and removal. |
 | `tests/relation-model.test.mjs` | Node tests for relation rules, vocabulary, suggestions, arcs, lanes, v6 round-trip, and v5 migration. |
 | `tests/place-finder.test.mjs` | Node tests for text boxes on upright and rotated pages, whole-word matching, open-hit filtering, mark padding, and in-mark texts. |
+| `tests/page-kinds.test.mjs` | Node tests for page-kind vocabulary, set/clear rules, sorting, and document removal. |
+| `tests/coverage.test.mjs` | Node tests for coverage columns, per-category counts, first occurrence per kind, and gap flags. |
 | `tests/evidence-export.test.mjs` | Node tests for safe export names and included/unavailable asset accounting. |
 | `tests/joinery-ai-handoff.test.mjs` | Node tests for eligibility, exact provenance, fail-closed packaging, instructions, and prompt drift. |
 | `tests/zip-store.test.mjs` | Node tests for CRC-32, stored-ZIP structure, and safe archive paths. |
@@ -154,7 +159,7 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 - A visible mark is not identity. Marks remain unlinked until an explicit create/link action.
 - “Mark another occurrence” is an explicit link intent and may assign the selected object automatically.
 - Deleting an object preserves its shapes as unlinked occurrences. Deleting an occurrence does not delete its object. Either deletion is blocked while a note directly references its target.
-- New project files use `objdraw-project-v6`; legacy `obd-object-layer-v1`, `obd-project-v2`, `obd-project-v3`, `obd-project-v4`, `objdraw-project-v4`, and `objdraw-project-v5` files migrate in memory and remain importable.
+- New project files use `objdraw-project-v7`; legacy `obd-object-layer-v1`, `obd-project-v2`, `obd-project-v3`, `obd-project-v4`, `objdraw-project-v4`, `objdraw-project-v5`, and `objdraw-project-v6` files migrate in memory and remain importable.
 - Categories use stable neutral Object-Centric Drawing keys from `category-catalog.mjs`; familiar Revit-style grouping does not make Autodesk API identifiers part of the contract.
 - A project has a non-empty `documents[]` manifest and one valid `activeDocumentId`. Duplicate document IDs and exact duplicate fingerprints are rejected.
 - Every occurrence retains `documentId` at runtime and must reference a page within that document's own page count.
@@ -217,7 +222,9 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 - Drawing Set Map is an on-demand dialog and read-only projection of the governed document and occurrence model. It does not infer object identity or persist map state.
 - Map groups expose every document page, occurrence density, current-page state, selected-Door coverage, and attached or missing source state. Activating a page uses its exact document and page identity.
 - Expanded drawing-map groups are view-only browser state and do not enter history or make the project dirty.
-- `objdraw-project-v6` remains Object-Centric Drawing's editable project source of truth; `objdraw-object-evidence-v2` is a selected, target-neutral export package rather than a replacement project format.
+- `objdraw-project-v7` remains Object-Centric Drawing's editable project source of truth; `objdraw-object-evidence-v2` is a selected, target-neutral export package rather than a replacement project format.
+- Page kinds are project data: one per page, set only by a person, undoable, and part of saved state. Tag pages mode and its page selection are view state.
+- Coverage is a derived view. It never writes project data or history. Its "Only rows with a gap" choice is the `coverageGapsOnly` viewer preference.
 - Current Object-Centric Drawing objects are physical instances. Reusable configurations remain separate and connect only through an explicit `instanceOf` relationship; duplicate labels never imply that relationship.
 - Evidence packages retain exact source document fingerprints, page identities, and typed geometry, include only referenced documents, and fail closed on unknown or unrepresented subjects.
 - Joinery Configurator and CDI remain downstream adapters. Target-specific fields, AI drafts, and adapter output do not silently enter the neutral project or evidence contract.
@@ -258,7 +265,7 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 
 ## Storage keys
 
-`objdraw-display` stores only best-effort browser-local viewer preferences: grouping, current-page filtering, mark labels, thumbnail visibility, mark focus, and the Properties panel's open, collapsed, and offset state. It never stores project content, PDF data, search content, object identity, or occurrence geometry.
+`objdraw-display` stores only best-effort browser-local viewer preferences: grouping, current-page filtering, mark labels, thumbnail visibility, mark focus, the Properties panel's open, collapsed, and offset state, and `coverageGapsOnly`. It never stores project content, PDF data, search content, object identity, or occurrence geometry.
 
 All other runtime state stays in memory. The explicit user-controlled JSON sidecar is the portable project source of truth; do not introduce another localStorage contract.
 
@@ -298,7 +305,7 @@ Then run `start-server.cmd` and check:
 11. Renaming a Door preserves its ID and occurrence links.
 12. Deleting a Door leaves its former occurrences in the unlinked list.
 13. Deleting one occurrence does not delete its Door or sibling occurrences.
-14. Export produces valid `objdraw-project-v6` JSON with categorized objects, `documents[]`, `activeDocumentId`, typed geometry, notes, and relations.
+14. Export produces valid `objdraw-project-v7` JSON with categorized objects, `documents[]`, `activeDocumentId`, typed geometry, notes, and relations.
 15. Import of a matching v5 project or migrated v1/v2/v3/v4 file restores all IDs, categories, labels, document links, pages, bounds, and notes.
 16. Import of malformed JSON or an invalid model is rejected without changing the session.
 17. Relinking with a different or revised PDF shows a warning and leaves the project document unattached.
@@ -443,6 +450,9 @@ Then run `start-server.cmd` and check:
 156. Properties float on the left, move by header drag, collapse, and hide with `P`; the browser fills the right rail.
 157. Right-clicking a linked mark shows "Link to another object…"; choosing it then clicking another mark opens the link dialog.
 158. Browser rows show the name only; Properties shows "Door 577"; no `object-*` or `occurrence-*` ID appears in status messages.
+159. Tag pages in the Map selects one page, a Shift range, or Ctrl-toggled pages; Set kind tags them in one undo step and badges show the kind.
+160. Coverage lists each category with columns for used kinds and totals such as "Schedule 31/40"; a filled cell jumps to the first place of that kind; a blank cell opens Find places on pages of that kind.
+161. A v6 project imports with no page kinds; a v7 export round-trips them.
 
 ## Prototype acceptance
 

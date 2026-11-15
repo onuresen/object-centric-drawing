@@ -593,3 +593,21 @@
 **Confidence:** med. Driven in Chromium on a synthetic two-page PDF. Needs a real drawing set.
 
 **Prediction:** On a real set, most of an object's other places come from a hit, not a hand-drawn mark.
+
+## 2026-11-15 — Page kinds and a coverage view
+
+**Decision:** A person tags each page with one kind: Plan, Elevation, Section, Detail, Schedule, Legend or Other. A Coverage dialog shows, per category, each object against the kinds used in the project. A blank cell is a gap. Clicking it opens Find places on pages of that kind.
+
+**Why:** Finding the door that is on the plan but missing from the schedule is a real checking job. It needs to know what each page is, and the PDF does not say.
+
+**Format:** `objdraw-project-v7` with top-level `pageKinds`. An optional field in v6 would be dropped silently by an older app on save, the same reason as v6.
+
+**No rules:** There is no "doors need a schedule" setting. Column totals such as `Schedule 31/40` let the person judge which blanks matter.
+
+**Identity rule kept:** Coverage infers nothing. Find places from a gap only suggests; each link is one click.
+
+**Alternatives:** Guess kinds from title-block text — rejected for now: fragile across offices and languages. Take kinds from the Revit view type — exact, but only for Revit sets; a likely follow-up. Gaps by PDF only — useless when the set is one combined PDF.
+
+**Revit:** The add-in still writes v6; the app migrates it. It moves to v7 when it writes page kinds.
+
+**Confidence:** med. Needs a real coordinated drawing set.
