@@ -120,6 +120,7 @@ import {
   textsInsideMarks,
 } from "./place-finder.mjs";
 import { filterParameters, relatedDataSources } from "./related-data.mjs";
+import { UNTAGGED, buildCoverage } from "./coverage.mjs";
 import { PAGE_KINDS, dropDocumentPageKinds, pageKindInfo, pageKindOf, pageRange, setPageKinds } from "./page-kinds.mjs";
 import {
   createNote,
@@ -203,6 +204,11 @@ const elements = {
   notesList: document.querySelector("#notesList"),
   drawingMapDialog: document.querySelector("#drawingMapDialog"),
   closeDrawingMap: document.querySelector("#closeDrawingMap"),
+  openCoverage: document.querySelector("#openCoverage"),
+  coverageDialog: document.querySelector("#coverageDialog"),
+  coverageBody: document.querySelector("#coverageBody"),
+  coverageGapsOnly: document.querySelector("#coverageGapsOnly"),
+  closeCoverage: document.querySelector("#closeCoverage"),
   shortcutHelp: document.querySelector("#shortcutHelp"),
   shortcutPanel: document.querySelector("#shortcutPanel"),
   closeShortcutHelp: document.querySelector("#closeShortcutHelp"),
@@ -2529,7 +2535,7 @@ function openPlaceCandidateList() {
   return openPlaceCandidates(state.places.candidates, state.occurrences, state.places.objectId, state.places.dismissed);
 }
 
-async function openPlaceFinder(objectId) {
+async function openPlaceFinder(objectId, { kind = null } = {}) {
   const object = getObject(objectId);
   if (!object || !state.pdfDocument) {
     return;
@@ -2540,6 +2546,7 @@ async function openPlaceFinder(objectId) {
   }
   state.places = {
     objectId: object.id,
+    kind,
     query: "",
     candidates: [],
     dismissed: new Set(),
@@ -2570,6 +2577,10 @@ async function openPlaceFinder(objectId) {
     state.places.chips = [...new Set(chips)].filter((chip) => chip.toLocaleLowerCase() !== object.label.toLocaleLowerCase()).slice(0, 4);
     renderPlaces();
   }
+  if (kind && state.places?.objectId === object.id) {
+    await runPlaceFinder(object.label);
+    return;
+  }
   setStatus(`Find places for ${objectDisplayName(object)}. Type its tag, then Find. Nothing links until you click.`);
 }
 
@@ -2589,6 +2600,16 @@ async function runPlaceFinder(query) {
     return;
   }
   const generation = ++places.generation;
+  const pageFilter = places.kind
+    ? (documentId, page) => pageKindOf(state.pageKinds, documentId, page) === places.kind
+    : null;
+  if (places.kind && !state.pageKinds.some((entry) => entry.kind === places.kind && attachedDocumentIds().includes(entry.documentId))) {
+    places.candidates = [];
+    places.searching = false;
+    renderPlaces();
+    setStatus(`No attached page is tagged ${pageKindInfo(places.kind).label}. Tag pages in the Map first.`);
+    return;
+  }
   places.query = text;
   places.candidates = [];
   places.searching = true;
@@ -2598,7 +2619,7 @@ async function runPlaceFinder(query) {
   const candidates = [];
   for (const documentId of attachedDocumentIds()) {
     try {
-      candidates.push(...findPlaceCandidates(await getPlaceTextIndex(documentId), text, { documentId }));
+      candidates.push(...findPlaceCandidates(await getPlaceTextIndex(documentId), text, { documentId, pageFilter }));
     } catch (error) {
       console.error(error);
       places.skipped += 1;
@@ -2688,7 +2709,7 @@ function renderPlaces() {
   if (!places) {
     return;
   }
-  elements.placesTitle.textContent = `Find places for ${objectDisplayName(getObject(places.objectId))}`;
+  elements.placesTitle.textContent = `Find places for ${objectDisplayName(getObject(places.objectId))}${places.kind ? ` on ${pageKindInfo(places.kind).label} pages` : ""}`;
   for (const chip of places.chips) {
     const button = document.createElement("button");
     button.type = "button";
@@ -3091,6 +3112,110 @@ function applyPageKind(documentId, pages, kind) {
     ? `${projectDocument.name}: ${pageWord(result.changed)} set to ${pageKindInfo(kind).label}.`
     : `${projectDocument.name}: kind cleared on ${pageWord(result.changed)}.`);
   return result.changed;
+}
+
+function coverageColumnLabel(column) {
+  return column === UNTAGGED ? "Untagged" : pageKindInfo(column).label;
+}
+
+function renderCoverage() {
+  const coverage = buildCoverage({
+    objects: state.objects,
+    occurrences: state.occurrences,
+    pageKinds: state.pageKinds,
+    documents: state.documents,
+  });
+  const gapsOnly = state.display.coverageGapsOnly;
+  elements.coverageGapsOnly.checked = gapsOnly;
+  elements.coverageBody.replaceChildren();
+
+  if (coverage.kinds.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "quiet-copy coverage-empty";
+    empty.textContent = "No page has a kind yet. Open Map, click Tag pages, and set Plan, Schedule and so on. Untagged counts below show where objects are now.";
+    elements.coverageBody.append(empty);
+  }
+  if (coverage.sections.length === 0) {
+    return;
+  }
+
+  const selectedCategory = getObject(state.selectedObjectId)?.category ?? null;
+  for (const section of coverage.sections) {
+    const rows = gapsOnly ? section.rows.filter((row) => row.hasGap) : section.rows;
+    if (gapsOnly && rows.length === 0) {
+      continue;
+    }
+    const group = document.createElement("details");
+    group.className = "coverage-section";
+    group.open = section.category === selectedCategory;
+    const summary = document.createElement("summary");
+    summary.textContent = `${objectCategoryLabel(section.category)} · ${section.objectCount} · ${section.gapCount} with a gap`;
+    group.append(summary);
+
+    const table = document.createElement("table");
+    table.className = "coverage-table";
+    const head = table.createTHead().insertRow();
+    const nameHead = document.createElement("th");
+    nameHead.scope = "col";
+    nameHead.textContent = "Object";
+    head.append(nameHead);
+    for (const column of coverage.columns) {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = `${coverageColumnLabel(column)} ${section.columnTotals[column]}/${section.objectCount}`;
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of rows) {
+      const object = getObject(row.objectId);
+      const tr = body.insertRow();
+      tr.classList.toggle("has-gap", row.hasGap);
+      const nameCell = document.createElement("th");
+      nameCell.scope = "row";
+      const nameButton = document.createElement("button");
+      nameButton.type = "button";
+      nameButton.className = "coverage-object";
+      nameButton.dataset.action = "coverage-object";
+      nameButton.dataset.objectId = row.objectId;
+      nameButton.textContent = objectDisplayName(object);
+      nameCell.append(nameButton);
+      tr.append(nameCell);
+      for (const column of coverage.columns) {
+        const td = tr.insertCell();
+        const count = row.counts[column];
+        if (count === 0 && column === UNTAGGED) {
+          continue;
+        }
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.dataset.action = "coverage-cell";
+        cell.dataset.objectId = row.objectId;
+        cell.dataset.kind = column;
+        if (count > 0) {
+          cell.className = "coverage-cell is-filled";
+          cell.dataset.occurrenceId = row.firstOccurrenceIds[column];
+          cell.textContent = String(count);
+          cell.setAttribute("aria-label", `${objectDisplayName(object)}: ${count} on ${coverageColumnLabel(column)}. Go to the first.`);
+        } else {
+          cell.className = "coverage-cell is-gap";
+          cell.textContent = "–";
+          cell.setAttribute("aria-label", `${objectDisplayName(object)}: none on ${coverageColumnLabel(column)}. Find places there.`);
+        }
+        td.append(cell);
+      }
+    }
+    group.append(table);
+    elements.coverageBody.append(group);
+  }
+}
+
+function openCoverage() {
+  renderCoverage();
+  showDialog(elements.coverageDialog);
+}
+
+function closeCoverage() {
+  hideDialog(elements.coverageDialog);
 }
 
 function openRepresentationBoard() {
@@ -3888,6 +4013,9 @@ function refreshObjectUi() {
   renderThumbnails();
   renderDocumentList();
   renderDrawingMap();
+  if (dialogIsOpen(elements.coverageDialog)) {
+    renderCoverage();
+  }
   renderObjectList();
   renderObjectComposer();
   renderSelectedObjectPanel();
@@ -5913,6 +6041,47 @@ elements.drawingMapDialog.addEventListener("click", (event) => {
   if (event.target === elements.drawingMapDialog) {
     closeDrawingMap();
   }
+});
+elements.openCoverage.addEventListener("click", openCoverage);
+elements.closeCoverage.addEventListener("click", closeCoverage);
+elements.coverageDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeCoverage();
+});
+elements.coverageDialog.addEventListener("click", (event) => {
+  if (event.target === elements.coverageDialog) {
+    closeCoverage();
+  }
+});
+elements.coverageGapsOnly.addEventListener("change", () => {
+  state.display.coverageGapsOnly = elements.coverageGapsOnly.checked;
+  saveDisplayPreferences();
+  renderCoverage();
+});
+elements.coverageBody.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) {
+    return;
+  }
+  const objectId = button.dataset.objectId;
+  closeCoverage();
+  if (button.dataset.action === "coverage-object") {
+    state.selectedObjectId = objectId;
+    state.selectedOccurrenceId = null;
+    showProperties();
+    refreshUi();
+    setStatus(`${objectDisplayName(getObject(objectId))} selected.`);
+    return;
+  }
+  if (button.dataset.occurrenceId) {
+    await selectOccurrenceAndNavigate(button.dataset.occurrenceId);
+    return;
+  }
+  if (!state.pdfDocument) {
+    setStatus("Attach a PDF to find places.");
+    return;
+  }
+  await openPlaceFinder(objectId, { kind: button.dataset.kind });
 });
 elements.shapeTool.addEventListener("change", () => {
   state.markGeometryType = elements.shapeTool.value;
