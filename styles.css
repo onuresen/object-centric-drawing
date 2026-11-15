@@ -1485,6 +1485,7 @@ details[open] > .section-summary h3::before {
 .notes-dialog-header {
   display: flex;
   align-items: flex-start;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 16px;
   padding: 18px 20px;
@@ -1615,6 +1616,7 @@ details[open] > .section-summary h3::before {
 .drawing-map-dialog-shell {
   height: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 
@@ -1639,8 +1641,21 @@ details[open] > .section-summary h3::before {
 
 .drawing-map-dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
   gap: 10px;
+}
+
+.drawing-map-kind-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.drawing-map-kind-picker[hidden] {
+  display: none;
 }
 
 .drawing-map-dialog-actions > span {
@@ -1819,6 +1834,7 @@ details[open] > .section-summary h3::before {
 
 .drawing-map.is-tagging .drawing-map-page {
   cursor: cell;
+  user-select: none;
 }
 
 .drawing-map-page.is-tag-selected {
@@ -1837,6 +1853,10 @@ details[open] > .section-summary h3::before {
 }
 
 .drawing-map-page[aria-current="page"] span {
+  color: var(--white);
+}
+
+.drawing-map-page[aria-current="page"] em.drawing-map-kind {
   color: var(--white);
 }
 
@@ -3525,6 +3545,7 @@ select.text-input {
   .note-form,
   .notes-list,
   .drawing-map-dialog > .drawing-map-dialog-shell > .drawing-map,
+  .coverage-body,
   .representation-board-header,
   .representation-board-grid {
     padding-inline: 12px;
@@ -3577,6 +3598,7 @@ select.text-input {
 }
 
 .coverage-body {
+  min-width: 0;
   overflow: auto;
   padding: 16px 20px 22px;
   display: grid;
@@ -3594,6 +3616,8 @@ select.text-input {
 }
 
 .coverage-section {
+  min-width: 0;
+  overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--white);
