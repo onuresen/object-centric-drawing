@@ -120,6 +120,7 @@ import {
   textsInsideMarks,
 } from "./place-finder.mjs";
 import { filterParameters, relatedDataSources } from "./related-data.mjs";
+import { PAGE_KINDS, dropDocumentPageKinds, pageKindInfo, pageKindOf, setPageKinds } from "./page-kinds.mjs";
 import {
   createNote,
   removeNote,
@@ -379,6 +380,8 @@ const state = {
   occurrences: [],
   notes: [],
   relations: [],
+  // Drawing kind per page, set by a person. Saved in the project.
+  pageKinds: [],
   // Object whose relation is being drawn. Pick mode only; never saved.
   relateFromObjectId: null,
   // After "Save, add more": the type, note, and side reused for every further pick.
@@ -803,6 +806,7 @@ function restoreObjectLayerSnapshot(snapshot) {
   state.occurrences = snapshot.occurrences;
   state.notes = snapshot.notes;
   state.relations = snapshot.relations ?? [];
+  state.pageKinds = snapshot.pageKinds ?? [];
   state.selectedObjectId = snapshot.selectedObjectId;
   state.selectedOccurrenceId = snapshot.selectedOccurrenceId;
   state.interaction = null;
@@ -1016,6 +1020,7 @@ function drawingMapContentSignature() {
       page: occurrence.page,
       objectId: occurrence.objectId,
     })),
+    pageKinds: state.pageKinds,
   });
 }
 
@@ -3002,6 +3007,26 @@ function closeDrawingMap() {
   hideDialog(elements.drawingMapDialog);
 }
 
+function applyPageKind(documentId, pages, kind) {
+  const projectDocument = getProjectDocument(documentId);
+  if (!projectDocument || pages.length === 0) {
+    return 0;
+  }
+  const result = setPageKinds(state.pageKinds, state.documents, documentId, pages, kind);
+  const pageWord = (count) => `${count} page${count === 1 ? "" : "s"}`;
+  if (result.changed === 0) {
+    setStatus(kind ? `${pageWord(pages.length)} already ${pageKindInfo(kind).label}.` : "Those pages have no kind.");
+    return 0;
+  }
+  recordObjectMutation(kind ? `set ${pageWord(result.changed)} to ${pageKindInfo(kind).label}` : `clear the kind of ${pageWord(result.changed)}`);
+  state.pageKinds = result.pageKinds;
+  refreshUi();
+  setStatus(kind
+    ? `${projectDocument.name}: ${pageWord(result.changed)} set to ${pageKindInfo(kind).label}.`
+    : `${projectDocument.name}: kind cleared on ${pageWord(result.changed)}.`);
+  return result.changed;
+}
+
 function openRepresentationBoard() {
   const object = getObject(state.selectedObjectId);
   if (!object) {
@@ -4568,6 +4593,7 @@ async function removeDocument(documentId) {
   await destroyDocumentSession(documentId);
   state.documentViews.delete(documentId);
   state.documents = state.documents.filter((document) => document.id !== documentId);
+  state.pageKinds = dropDocumentPageKinds(state.pageKinds, documentId);
   resetObjectHistory();
   viewHistory.clear();
   resetThumbnailCache();
@@ -4619,6 +4645,7 @@ function exportSidecar() {
       occurrences: state.occurrences,
       notes: state.notes,
       relations: state.relations,
+      pageKinds: state.pageKinds,
     });
     const blob = new Blob([`${JSON.stringify(sidecar, null, 2)}\n`], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -4696,6 +4723,7 @@ async function importSidecar(file, parsed) {
     state.occurrences = toRuntimeOccurrences(sidecar.occurrences);
     state.notes = sidecar.notes;
     state.relations = sidecar.relations;
+    state.pageKinds = sidecar.pageKinds;
     state.revitData = null;
     // A trace belongs to the project it started in; IDs like object-001 repeat across projects.
     state.trace = null;
