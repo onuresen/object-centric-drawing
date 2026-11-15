@@ -106,7 +106,7 @@ An Object-Centric Drawing object currently identifies one physical building-obje
 
 Portable evidence exports may introduce configuration records and explicit `instanceOf` relationships. No configuration relationship may be inferred from matching labels, categories, shapes, or AI output. This keeps instance identity stable while allowing reviewed configuration evidence to be translated to systems such as Joinery Configurator.
 
-The `objdraw-project-v6` editing contract keeps flexible project, object, and occurrence notes without changing physical-instance identity. The separate `objdraw-object-evidence-v2` package extracts selected physical subjects, exact document/page/geometry evidence, and their relevant object or occurrence notes for downstream review or adapters. See [OBJECT-EVIDENCE-PACKAGE.md](OBJECT-EVIDENCE-PACKAGE.md).
+The `objdraw-project-v7` editing contract keeps flexible project, object, and occurrence notes without changing physical-instance identity. The separate `objdraw-object-evidence-v2` package extracts selected physical subjects, exact document/page/geometry evidence, and their relevant object or occurrence notes for downstream review or adapters. See [OBJECT-EVIDENCE-PACKAGE.md](OBJECT-EVIDENCE-PACKAGE.md).
 
 ## Note rules
 
@@ -201,7 +201,7 @@ All values are normalized from `0` to `1` against the referenced page width and 
 
 A v3 or v4 observation/assumption is converted to one ordinary note while importing. Its topic and value become `<topic>: <value>`; an entry with an occurrence becomes an occurrence note, while a whole-object assumption becomes an object note. The old review and conflict model is intentionally not retained.
 
-All migrated data is validated as `objdraw-project-v6` before it can enter runtime state. New exports use only `objdraw-project-v6`; migration is one-way and does not rewrite the user's original file.
+All migrated data is validated as `objdraw-project-v7` before it can enter runtime state. New exports use only `objdraw-project-v7`; migration is one-way and does not rewrite the user's original file.
 
 The interface can import this project before its PDFs are available. Local files are then attached by exact fingerprint, either in a multi-file batch or through a document-specific Relink action. Attachment state and per-document view state stay in memory and are not project content. A missing PDF never removes its manifest entry, objects, or occurrences.
 
@@ -211,4 +211,4 @@ Documents with occurrences cannot be removed from the manifest; they can be safe
 
 `objdraw-revit-refs-v2` is a separate, read-only adapter file. It maps exact Object-Centric Drawing object IDs to Revit element identity and, when the exporter option is enabled, a snapshot of populated readable instance and type parameters. Each parameter retains a source key, name, storage type, raw value, and Revit-formatted display value.
 
-The adapter is not part of `objdraw-project-v6`. Importing it does not change project content, saved state, history, labels, categories, notes, or occurrence identity. Its source PDF fingerprint must match a document in the current project, and unknown object IDs fail closed; matching filenames or labels are never used to attach Revit data.
+The adapter is not part of `objdraw-project-v7`. Importing it does not change project content, saved state, history, labels, categories, notes, or occurrence identity. Its source PDF fingerprint must match a document in the current project, and unknown object IDs fail closed; matching filenames or labels are never used to attach Revit data.

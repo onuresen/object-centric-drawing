@@ -228,7 +228,7 @@ The one-way Revit export adapter in `revit-addin/` is allowed (see `DECISIONS.md
 - Current Object-Centric Drawing objects are physical instances. Reusable configurations remain separate and connect only through an explicit `instanceOf` relationship; duplicate labels never imply that relationship.
 - Evidence packages retain exact source document fingerprints, page identities, and typed geometry, include only referenced documents, and fail closed on unknown or unrepresented subjects.
 - Joinery Configurator and CDI remain downstream adapters. Target-specific fields, AI drafts, and adapter output do not silently enter the neutral project or evidence contract.
-- Revit parameter export is explicit and off by default. When enabled, `objdraw-revit-refs-v2` contains every populated readable instance and type parameter for exported elements, grouped by scope. The app imports that companion only against exact object IDs and shows it as searchable read-only source data; it never enters project save state, history, or `objdraw-project-v6`.
+- Revit parameter export is explicit and off by default. When enabled, `objdraw-revit-refs-v2` contains every populated readable instance and type parameter for exported elements, grouped by scope. The app imports that companion only against exact object IDs and shows it as searchable read-only source data; it never enters project save state, history, or `objdraw-project-v7`.
 - Joinery AI handoff is available only for `doors` and `windows`, requires at least one successfully rendered local representation, and maps those categories only to target opening modes `door` and `window`.
 - A Joinery handoff always includes the neutral manifest, exact occurrence/document/page mappings, clean and marked crops, one marked contact sheet, and an explicit reference to the separately maintained target prompt/schema.
 - `JoineryConfigurator_Photo_to_JSON_Prompt.md` is authoritative in the Joinery Configurator repository. Object-Centric Drawing must not duplicate or silently synchronize it.
@@ -369,7 +369,7 @@ Then run `start-server.cmd` and check:
 75. Two physical subjects with the same label remain distinct and acquire no implicit configuration relationship.
 76. A configuration enters the package only through an explicit, category-compatible `instanceOf` relationship.
 77. Unknown or unrepresented subjects, invalid relationship targets, invalid pages, and invalid geometry fail closed.
-78. Creating or validating an evidence package does not change `objdraw-project-v6`, local PDF attachment state, browser storage, or object history.
+78. Creating or validating an evidence package does not change `objdraw-project-v7`, local PDF attachment state, browser storage, or object history.
 79. Selecting an object with linked representations enables its compact Export menu options; an object without representations cannot be exported.
 80. Evidence JSON produces a valid `objdraw-object-evidence-v2` document containing only the selected physical subject, referenced drawing evidence, and relevant object or occurrence notes.
 81. Evidence ZIP produces a readable archive containing the identical manifest, one asset index, and one PNG per successfully rendered attached occurrence.
@@ -450,7 +450,7 @@ Then run `start-server.cmd` and check:
 156. Properties float on the left, move by header drag, collapse, and hide with `P`; the browser fills the right rail.
 157. Right-clicking a linked mark shows "Link to another object…"; choosing it then clicking another mark opens the link dialog.
 158. Browser rows show the name only; Properties shows "Door 577"; no `object-*` or `occurrence-*` ID appears in status messages.
-159. Tag pages in the Map selects one page, a Shift range, or Ctrl-toggled pages; Set kind tags them in one undo step and badges show the kind.
+159. Tag pages in the Map selects one page, a Shift range, or Ctrl-toggled pages; a kind is chosen, then Set tags them in one undo step and badges show the kind.
 160. Coverage lists each category with columns for used kinds and totals such as "Schedule 31/40"; a filled cell jumps to the first place of that kind; a blank cell opens Find places on pages of that kind.
 161. A v6 project imports with no page kinds; a v7 export round-trips them.
 
