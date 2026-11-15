@@ -1059,7 +1059,11 @@ function updateDrawingMapState() {
       && pageButton.dataset.documentId === mapTagging.documentId
       && mapTagging.pages.has(Number(pageButton.dataset.page));
     pageButton.classList.toggle("is-tag-selected", selected);
-    pageButton.setAttribute("aria-pressed", mapTagging.on ? String(selected) : "false");
+    if (mapTagging.on) {
+      pageButton.setAttribute("aria-pressed", String(selected));
+    } else {
+      pageButton.removeAttribute("aria-pressed");
+    }
   }
   const count = mapTagging.on ? mapTagging.pages.size : 0;
   elements.mapPageKind.disabled = count === 0;

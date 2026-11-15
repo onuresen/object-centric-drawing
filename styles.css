@@ -1809,7 +1809,7 @@ details[open] > .section-summary h3::before {
 .drawing-map-page em.drawing-map-kind {
   position: absolute;
   bottom: 2px;
-  left: 3px;
+  right: 3px;
   color: var(--ink-soft);
   font-size: 0.56rem;
   font-style: normal;
