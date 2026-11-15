@@ -15,6 +15,7 @@ export function createDisplayState() {
     showAllRelations: false,
     onexusUrl: "",
     showThumbnails: false,
+    coverageGapsOnly: false,
     hiddenCategories: new Set(),
     // Groups start collapsed; only the ones opened here are listed.
     expandedGroups: new Set(),
@@ -35,6 +36,7 @@ export function displayPreferences(display) {
     showAllRelations: display.showAllRelations,
     onexusUrl: display.onexusUrl,
     showThumbnails: display.showThumbnails,
+    coverageGapsOnly: display.coverageGapsOnly,
     markFocus: display.markFocus,
     propertiesOpen: display.propertiesOpen,
     propertiesCollapsed: display.propertiesCollapsed,
@@ -57,6 +59,7 @@ export function applyDisplayPreferences(display, stored) {
   display.showAllRelations = stored.showAllRelations === true;
   display.onexusUrl = typeof stored.onexusUrl === "string" ? stored.onexusUrl.slice(0, 500) : "";
   display.showThumbnails = stored.showThumbnails === true;
+  display.coverageGapsOnly = stored.coverageGapsOnly === true;
   display.propertiesOpen = stored.propertiesOpen !== false;
   display.propertiesCollapsed = stored.propertiesCollapsed === true;
   const offset = stored.propertiesOffset;

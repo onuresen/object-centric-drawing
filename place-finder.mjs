@@ -78,13 +78,16 @@ function isWordBoundary(text, index) {
 
 // Case-insensitive. A whole-word hit by default, so "D1" does not find "D10".
 // A hit stays inside one text item; tags are short and rarely split.
-export function findPlaceCandidates(pages, query, { documentId = null, wholeWord = true } = {}) {
+export function findPlaceCandidates(pages, query, { documentId = null, wholeWord = true, pageFilter = null } = {}) {
   const needle = String(query ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
   if (!needle) {
     return [];
   }
   const candidates = [];
   for (const page of pages) {
+    if (pageFilter && !pageFilter(documentId, page.pageNumber)) {
+      continue;
+    }
     for (const item of page.items) {
       const haystack = item.text.toLocaleLowerCase();
       let from = 0;

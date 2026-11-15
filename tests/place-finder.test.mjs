@@ -115,3 +115,18 @@ test("short texts inside the object's marks are offered once each", () => {
   assert.deepEqual(textsInsideMarks(pages, occurrences), ["D03"]);
   assert.deepEqual(textsInsideMarks(pages, [{ ...occurrences[0], page: 3 }]), []);
 });
+
+test("a page filter keeps hits only on the pages it accepts", () => {
+  // textItem and uprightViewport are the helpers already defined at the top of this file.
+  const pages = [
+    indexPlaceTextPage({ items: [textItem("D03", 10, 700)] }, uprightViewport, 1),
+    indexPlaceTextPage({ items: [textItem("D03", 10, 700)] }, uprightViewport, 2),
+  ];
+  const all = findPlaceCandidates(pages, "D03", { documentId: "document-001" });
+  assert.deepEqual(all.map((hit) => hit.page), [1, 2]);
+  const filtered = findPlaceCandidates(pages, "D03", {
+    documentId: "document-001",
+    pageFilter: (documentId, page) => documentId === "document-001" && page === 2,
+  });
+  assert.deepEqual(filtered.map((hit) => hit.page), [2]);
+});

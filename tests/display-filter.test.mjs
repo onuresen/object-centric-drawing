@@ -140,7 +140,7 @@ test("only viewer preferences are remembered, and bad stored values are ignored"
   display.hiddenCategories.add("doors");
   const stored = displayPreferences(display);
   assert.deepEqual(Object.keys(stored).sort(), [
-    "currentPageOnly", "groupBy", "markFocus", "onexusUrl",
+    "coverageGapsOnly", "currentPageOnly", "groupBy", "markFocus", "onexusUrl",
     "propertiesCollapsed", "propertiesOffset", "propertiesOpen",
     "showAllRelations", "showLabels", "showThumbnails",
   ]);
@@ -168,4 +168,14 @@ test("the floating Properties panel is open by default and ignores a bad stored 
 
 test("browser groups start collapsed", () => {
   assert.equal(createDisplayState().expandedGroups.size, 0);
+});
+
+test("the coverage gaps-only choice is remembered and defaults off", () => {
+  assert.equal(createDisplayState().coverageGapsOnly, false);
+  const display = createDisplayState();
+  display.coverageGapsOnly = true;
+  const stored = JSON.parse(JSON.stringify(displayPreferences(display)));
+  assert.equal(stored.coverageGapsOnly, true);
+  assert.equal(applyDisplayPreferences(createDisplayState(), stored).coverageGapsOnly, true);
+  assert.equal(applyDisplayPreferences(createDisplayState(), { coverageGapsOnly: "yes" }).coverageGapsOnly, false);
 });
