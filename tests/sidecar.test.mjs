@@ -10,10 +10,12 @@ import {
   migrateProjectV2,
   migrateProjectV3,
   migrateProjectV4,
+  migrateProjectV6,
   MULTI_DOCUMENT_PROJECT_FORMAT,
   nextDocumentId,
   PREVIOUS_PROJECT_FORMAT,
   PROJECT_V3_FORMAT,
+  PROJECT_V6_FORMAT,
   RENAMED_PROJECT_FORMAT,
   PROJECT_FORMAT,
   sha256Hex,
@@ -409,4 +411,62 @@ test("projects saved under the old obd-project-v4 name import unchanged", () => 
   const renamed = { ...validProject(), format: RENAMED_PROJECT_FORMAT };
   assert.deepEqual(validateSidecar(renamed), validateSidecar(current));
   assert.equal(validateSidecar(renamed).format, PROJECT_FORMAT);
+});
+
+test("v7 round-trips page kinds, sorted by document order then page", () => {
+  const saved = createSidecar({
+    documents: [document, secondDocument],
+    activeDocumentId: document.id,
+    exportedAt: "2026-11-15T00:00:00.000Z",
+    objects: [],
+    occurrences: [],
+    pageKinds: [
+      { documentId: secondDocument.id, page: 1, kind: "detail" },
+      { documentId: document.id, page: 3, kind: "schedule" },
+      { documentId: document.id, page: 1, kind: "plan" },
+    ],
+  });
+  assert.equal(saved.format, "objdraw-project-v7");
+  assert.deepEqual(saved.pageKinds.map((entry) => `${entry.documentId}:${entry.page}:${entry.kind}`), [
+    "document-001:1:plan",
+    "document-001:3:schedule",
+    "document-002:1:detail",
+  ]);
+  assert.deepEqual(validateSidecar(JSON.parse(JSON.stringify(saved))).pageKinds, saved.pageKinds);
+});
+
+test("v7 rejects broken page kinds", () => {
+  const saved = validProject();
+  const entry = { documentId: document.id, page: 1, kind: "plan" };
+  for (const [pageKinds, message] of [
+    [[{ ...entry, documentId: "document-009" }], /unknown document/],
+    [[{ ...entry, page: 5 }], /outside/],
+    [[{ ...entry, page: 0 }], /outside/],
+    [[{ ...entry, kind: "ceiling" }], /unsupported page kind/],
+    [[entry, { ...entry, kind: "detail" }], /more than one kind/],
+    [["plan"], /must be an object/],
+  ]) {
+    assert.throws(() => validateSidecar({ ...saved, pageKinds }), message);
+  }
+  const { pageKinds: _missing, ...withoutPageKinds } = saved;
+  assert.throws(() => validateSidecar(withoutPageKinds), /Page kinds must be an array/);
+});
+
+test("v6 projects import as v7 with no page kinds", () => {
+  const { pageKinds: _unused, ...v6 } = validProject();
+  const migrated = validateSidecar({ ...v6, format: PROJECT_V6_FORMAT });
+  assert.equal(migrated.format, PROJECT_FORMAT);
+  assert.deepEqual(migrated.pageKinds, []);
+  assert.equal(migrateProjectV6({ ...v6, format: PROJECT_V6_FORMAT }).objects.length, v6.objects.length);
+});
+
+test("every older format gains an empty page-kind layer", () => {
+  const legacy = migrateLegacySidecar({
+    format: LEGACY_SIDECAR_FORMAT,
+    exportedAt: "2026-09-29T00:00:00.000Z",
+    document,
+    objects: [{ id: "door-001", type: "Door", label: "D-105" }],
+    occurrences: [],
+  });
+  assert.deepEqual(legacy.pageKinds, []);
 });

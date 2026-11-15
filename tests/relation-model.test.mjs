@@ -147,7 +147,7 @@ test("v6 projects round-trip relations and reject broken ones", () => {
   const relations = [{ id: "relation-001", type: "controls", from: "object-001", to: "object-002", label: "" }];
   const saved = project(relations);
   assert.equal(saved.format, PROJECT_FORMAT);
-  assert.equal(PROJECT_FORMAT, "objdraw-project-v6");
+  assert.equal(PROJECT_FORMAT, "objdraw-project-v7");
   assert.deepEqual(validateSidecar(JSON.parse(JSON.stringify(saved))).relations, relations);
 
   for (const [broken, message] of [

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { isObjectCategoryKey } from "../category-catalog.mjs";
-import { PROJECT_FORMAT, validateSidecar } from "../sidecar.mjs";
+import { PROJECT_FORMAT, PROJECT_V6_FORMAT, validateSidecar } from "../sidecar.mjs";
 import { RELATION_ORIGINS, isRelationType } from "../relation-model.mjs";
 
 // The Revit add-in is C# and is never built in CI. These checks read its source
@@ -10,10 +10,11 @@ import { RELATION_ORIGINS, isRelationType } from "../relation-model.mjs";
 const addin = (file) => readFileSync(new URL(`../revit-addin/${file}`, import.meta.url), "utf8")
   .replace(/\/\/.*$/gm, "");
 
-test("the add-in writes the project format the app reads", () => {
+test("the add-in writes a project format the app reads", () => {
   const match = addin("ProjectSchema.cs").match(/const string Name = "([^"]+)"/);
   assert.ok(match, "ProjectFormat.Name not found");
-  assert.equal(match[1], PROJECT_FORMAT);
+  // The add-in stays on v6 until it writes page kinds; the app migrates v6 on import.
+  assert.ok([PROJECT_FORMAT, PROJECT_V6_FORMAT].includes(match[1]), `${match[1]} is not importable`);
 });
 
 test("every Revit category the add-in exports maps to an app category key", () => {

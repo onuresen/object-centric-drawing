@@ -8,8 +8,10 @@ import {
   isRelationType,
   relationType,
 } from "./relation-model.mjs";
+import { isPageKind, pageKindKey, sortPageKinds } from "./page-kinds.mjs";
 
-export const PROJECT_FORMAT = "objdraw-project-v6";
+export const PROJECT_FORMAT = "objdraw-project-v7";
+export const PROJECT_V6_FORMAT = "objdraw-project-v6";
 export const PROJECT_V5_FORMAT = "objdraw-project-v5";
 export const PREVIOUS_PROJECT_FORMAT = "objdraw-project-v4";
 export const RENAMED_PROJECT_FORMAT = "obd-project-v4";
@@ -171,6 +173,7 @@ function validateProject(value) {
   requireCondition(Array.isArray(value.occurrences), "Occurrences must be an array.");
   requireCondition(Array.isArray(value.notes), "Notes must be an array.");
   requireCondition(Array.isArray(value.relations), "Relations must be an array.");
+  requireCondition(Array.isArray(value.pageKinds), "Page kinds must be an array.");
 
   const documentIds = validateUniqueIds(value.documents, DOCUMENT_ID_PATTERN, "document");
   const documentsById = new Map();
@@ -255,6 +258,21 @@ function validateProject(value) {
     acceptedRelations.push(relation);
   }
 
+  const pageKindKeys = new Set();
+  for (const entry of value.pageKinds) {
+    requireCondition(isRecord(entry), "Every page kind entry must be an object.");
+    const entryDocument = documentsById.get(entry.documentId);
+    requireCondition(entryDocument, `A page kind links to an unknown document: ${entry.documentId}.`);
+    requireCondition(
+      Number.isSafeInteger(entry.page) && entry.page >= 1 && entry.page <= entryDocument.pageCount,
+      `Page kind page ${entry.page} is outside ${entry.documentId}.`,
+    );
+    requireCondition(isPageKind(entry.kind), `${entry.documentId} page ${entry.page} has an unsupported page kind.`);
+    const key = pageKindKey(entry.documentId, entry.page);
+    requireCondition(!pageKindKeys.has(key), `${entry.documentId} page ${entry.page} has more than one kind.`);
+    pageKindKeys.add(key);
+  }
+
   return {
     format: PROJECT_FORMAT,
     exportedAt: value.exportedAt,
@@ -291,6 +309,7 @@ function validateProject(value) {
       ...(relation.origin ? { origin: relation.origin } : {}),
       ...(relation.createdAt ? { createdAt: relation.createdAt } : {}),
     })),
+    pageKinds: sortPageKinds(value.pageKinds, value.documents),
   };
 }
 
@@ -384,6 +403,7 @@ export function migrateLegacySidecar(value) {
     })),
     notes: [],
     relations: [],
+    pageKinds: [],
   });
 }
 
@@ -400,6 +420,7 @@ export function migrateProjectV2(value) {
     })),
     notes: [],
     relations: [],
+    pageKinds: [],
   });
 }
 
@@ -416,6 +437,7 @@ export function migrateProjectV3(value) {
     })),
     notes: notesFromLegacyObservations(value),
     relations: [],
+    pageKinds: [],
   });
 }
 
@@ -430,6 +452,7 @@ export function migrateProjectV4(value) {
     format: PROJECT_FORMAT,
     notes: notesFromLegacyObservations(value),
     relations: [],
+    pageKinds: [],
   });
 }
 
@@ -440,6 +463,17 @@ export function migrateProjectV5(value) {
     ...value,
     format: PROJECT_FORMAT,
     relations: [],
+    pageKinds: [],
+  });
+}
+
+export function migrateProjectV6(value) {
+  requireCondition(isRecord(value), "The project root must be an object.");
+  requireCondition(value.format === PROJECT_V6_FORMAT, `Expected ${PROJECT_V6_FORMAT}.`);
+  return validateProject({
+    ...value,
+    format: PROJECT_FORMAT,
+    pageKinds: [],
   });
 }
 
@@ -451,6 +485,7 @@ export function createSidecar({
   occurrences,
   notes = [],
   relations = [],
+  pageKinds = [],
   exportedAt = new Date().toISOString(),
 }) {
   const projectDocuments = documents ?? (document ? [document] : []);
@@ -470,6 +505,7 @@ export function createSidecar({
     })),
     notes: notes.map((note) => ({ ...note })),
     relations: relations.map((relation) => ({ ...relation })),
+    pageKinds: pageKinds.map((entry) => ({ ...entry })),
   });
 }
 
@@ -477,6 +513,9 @@ export function validateSidecar(value) {
   requireCondition(isRecord(value), "The sidecar root must be an object.");
   if (value.format === LEGACY_SIDECAR_FORMAT) {
     return migrateLegacySidecar(value);
+  }
+  if (value.format === PROJECT_V6_FORMAT) {
+    return migrateProjectV6(value);
   }
   if (value.format === PROJECT_V5_FORMAT) {
     return migrateProjectV5(value);
