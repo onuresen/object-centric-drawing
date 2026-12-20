@@ -1,5 +1,13 @@
 # Object-Centric Drawing Agent Handoff
 
+## Work on `main`
+
+- Commit and push straight to `main`. No session branches, no pull requests.
+- This also holds for cloud sessions and worktrees that start on another branch. Push them with `git push origin HEAD:main`.
+- Before each push, run `git pull --rebase origin main`. If it conflicts, keep both sides' work. Never force-push.
+- Use a branch only when Onur asks for one. If a change looks risky, say so before you start.
+- A push to `main` updates the live site. Run `npm run check` and `npm test` first.
+
 ## Product boundary
 
 Object-Centric Drawing is a standalone browser prototype for object-centric navigation across architectural PDF drawing sets.
